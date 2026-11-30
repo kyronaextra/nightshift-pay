@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay by NightShift Pay</title>
+<style>
+:root{color-scheme:dark;--bg:#07070b;--card:#101018;--line:#252532;--text:#f4f4f8;--muted:#9a9aaa;--pink:#e8a4b8;--green:#7dcea0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer}
+header,main{width:min(100% - 32px,880px);margin:auto}header{min-height:72px;display:flex;justify-content:space-between;align-items:center}a{color:var(--pink)}
+.brand span{display:block;color:var(--muted);font-size:13px}.badge{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:12px}
+h1{font-size:clamp(48px,10vw,72px);line-height:.95;letter-spacing:-.04em;font-weight:560;margin:8px 0 0}.lead{color:var(--muted);max-width:38rem}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;padding-bottom:48px}
+.card,.summary{border-radius:20px;padding:20px}.card{background:var(--card);border:1px solid var(--line)}.summary{background:var(--card);border:1px solid var(--green)}
+label{display:block;margin-top:14px;font-size:14px;font-weight:650}input,select{width:100%;margin-top:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:12px}
+button{margin-top:16px;width:100%;border:0;border-radius:10px;background:var(--pink);color:#1a1014;font-weight:700;padding:12px}
+.total{font-size:clamp(32px,6vw,48px);letter-spacing:-.04em;margin:8px 0 16px}dl{margin:16px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}dd{margin:0}
+.muted,.status{color:var(--muted);font-size:14px}.status{color:var(--green);font-weight:700}.error{color:#ffb4b4}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><strong>Relay</strong><span>by NightShift Pay</span></div>
+  <span class="badge">Stripe Connect</span>
+</header>
+<main>
+  <p class="status">NightShift Pay</p>
+  <h1>Relay</h1>
+  <p class="lead">A card order for a verified merchant. Stripe charges the card, pays the merchant, and keeps the NightShift fee. <a href="./index.html">Investor overview</a></p>
+  <div class="grid">
+    <section>
+      <form class="card" id="form">
+        <h2>Create an order</h2>
+        <label for="amount">Amount</label>
+        <input id="amount" inputmode="decimal" value="100.00">
+        <label for="what">What it’s for</label>
+        <input id="what" maxlength="80">
+        <label for="merchant">Merchant</label>
+        <input id="merchant" maxlength="60">
+        <p class="error" id="error"></p>
+        <button type="submit">Save draft</button>
+      </form>
+      <article class="card" id="order" hidden>
+        <p class="status">Waiting on Stripe</p>
+        <h2 id="ref"></h2>
+        <p id="desc"></p>
+        <dl>
+          <div><dt>Merchant</dt><dd id="who"></dd></div>
+          <div><dt>Card total</dt><dd id="total"></dd></div>
+          <div><dt>NightShift fee</dt><dd id="fee"></dd></div>
+          <div><dt>Merchant receives</dt><dd id="net"></dd></div>
+        </dl>
+        <p class="muted">No charge has been made. The live step is a Checkout session from your Stripe server.</p>
+        <button type="button" id="another">New order</button>
+      </article>
+    </section>
+    <aside class="summary">
+      <p>Merchant receives</p>
+      <p class="total" id="preview">—</p>
+      <dl>
+        <div><dt>Platform fee</dt><dd>3.00%</dd></div>
+        <div><dt>Processor</dt><dd>Stripe Connect</dd></div>
+        <div><dt>Settlement</dt><dd>Merchant’s own account</dd></div>
+      </dl>
+    </aside>
+  </div>
+</main>
+<script>
+const usd = cents => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+const $ = id => document.getElementById(id);
+function centsOf(value){
+  if(!/^\d{1,5}(\.\d{1,2})?$/.test(value)) return 0;
+  const [w,f=""]=value.split(".");
+  const cents = Number(w)*100 + Number(f.padEnd(2,"0"));
+  return cents>=100 && cents<=500000 ? cents : 0;
+}
+function paint(){
+  const cents = centsOf($("amount").value.trim());
+  $("preview").textContent = cents ? usd(cents - Math.round(cents*0.03)) : "—";
+}
+$("amount").addEventListener("input", paint);
+$("form").addEventListener("submit", event => {
+  event.preventDefault();
+  const cents = centsOf($("amount").value.trim());
+  const merchant = $("merchant").value.trim();
+  const what = $("what").value.trim();
+  if(!cents || merchant.length<2 || what.length<2){
+    $("error").textContent = "Enter $1.00 to $5,000.00, a merchant, and what the payment is for.";
+    return;
+  }
+  const fee = Math.round(cents*0.03);
+  $("ref").textContent = crypto.randomUUID().split("-")[0].toUpperCase();
+  $("desc").textContent = what;
+  $("who").textContent = merchant;
+  $("total").textContent = usd(cents);
+  $("fee").textContent = usd(fee);
+  $("net").textContent = usd(cents-fee);
+  $("form").hidden = true;
+  $("order").hidden = false;
+});
+$("another").addEventListener("click", () => {
+  $("order").hidden = true;
+  $("form").hidden = false;
+  $("error").textContent = "";
+});
+paint();
+</script>
+</body>
+</html>
